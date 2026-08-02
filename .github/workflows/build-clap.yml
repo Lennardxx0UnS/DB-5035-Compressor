@@ -1,0 +1,125 @@
+name: Build CLAP (Windows, macOS, Linux)
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - clap-ci
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    name: Windows x64
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: >
+          cmake -S source-vst3-aax-projucer-ui-fixes-20260614-194248/vst3-juce
+          -B build-clap-windows
+          -A x64
+          -DDB5035_FETCH_JUCE=ON
+          -DDB5035_CLAP_ONLY=ON
+          -DDB5035_COPY_PLUGIN_AFTER_BUILD=OFF
+          -DDB5035_ENABLE_VINTAGE_UI=ON
+
+      - name: Build CLAP
+        run: cmake --build build-clap-windows --target DB5035Compressor_CLAP --config Release --parallel 3
+
+      - name: Validate CLAP entry and descriptor
+        shell: bash
+        run: |
+          plugin=$(find build-clap-windows/DB5035Compressor_artefacts/Release/CLAP -maxdepth 1 -name '*.clap' | head -n 1)
+          test -n "$plugin"
+          python scripts/validate_clap.py "$plugin"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DB-5035-Qing-Compressor-CLAP-Windows-x64
+          path: build-clap-windows/DB5035Compressor_artefacts/Release/CLAP/
+          if-no-files-found: error
+          retention-days: 7
+
+  build-macos:
+    name: macOS Universal 2 (arm64 + x86_64)
+    runs-on: macos-14
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Configure
+        run: >
+          cmake -S source-vst3-aax-projucer-ui-fixes-20260614-194248/vst3-juce
+          -B build-clap-macos
+          -DDB5035_FETCH_JUCE=ON
+          -DDB5035_CLAP_ONLY=ON
+          -DDB5035_COPY_PLUGIN_AFTER_BUILD=OFF
+          -DDB5035_ENABLE_VINTAGE_UI=ON
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64
+
+      - name: Build CLAP
+        run: cmake --build build-clap-macos --target DB5035Compressor_CLAP --config Release --parallel 3
+
+      - name: Verify architectures and validate descriptor
+        run: |
+          plugin='build-clap-macos/DB5035Compressor_artefacts/Release/CLAP/DB-5035 Qing Compressor.clap'
+          binary="$plugin/Contents/MacOS/DB-5035 Qing Compressor"
+          lipo -archs "$binary" | tr ' ' '\n' | sort > /tmp/archs.txt
+          printf 'arm64\nx86_64\n' | sort > /tmp/expected.txt
+          diff /tmp/expected.txt /tmp/archs.txt
+          python3 scripts/validate_clap.py "$plugin"
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DB-5035-Qing-Compressor-CLAP-macOS-Universal2
+          path: build-clap-macos/DB5035Compressor_artefacts/Release/CLAP/
+          if-no-files-found: error
+          retention-days: 7
+
+  build-linux:
+    name: Linux x86_64
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake git python3 \
+            libasound2-dev libjack-jackd2-dev ladspa-sdk \
+            libfreetype-dev libfontconfig1-dev \
+            libx11-dev libxcomposite-dev libxcursor-dev libxext-dev \
+            libxinerama-dev libxrandr-dev libxrender-dev libxi-dev \
+            libglu1-mesa-dev mesa-common-dev libegl-dev
+
+      - name: Configure
+        run: >
+          cmake -S source-vst3-aax-projucer-ui-fixes-20260614-194248/vst3-juce
+          -B build-clap-linux
+          -DDB5035_FETCH_JUCE=ON
+          -DDB5035_CLAP_ONLY=ON
+          -DDB5035_COPY_PLUGIN_AFTER_BUILD=OFF
+          -DDB5035_ENABLE_VINTAGE_UI=ON
+          -DCMAKE_BUILD_TYPE=Release
+
+      - name: Build CLAP
+        run: cmake --build build-clap-linux --target DB5035Compressor_CLAP --config Release --parallel 3
+
+      - name: Validate CLAP entry and descriptor
+        run: python3 scripts/validate_clap.py 'build-clap-linux/DB5035Compressor_artefacts/Release/CLAP/DB-5035 Qing Compressor.clap'
+
+      - name: Upload artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: DB-5035-Qing-Compressor-CLAP-Linux-x86_64
+          path: build-clap-linux/DB5035Compressor_artefacts/Release/CLAP/
+          if-no-files-found: error
+          retention-days: 7
