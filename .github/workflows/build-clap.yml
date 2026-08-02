@@ -61,7 +61,7 @@ jobs:
           -DDB5035_COPY_PLUGIN_AFTER_BUILD=OFF
           -DDB5035_ENABLE_VINTAGE_UI=ON
           -DCMAKE_BUILD_TYPE=Release
-          -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64
+          -DCMAKE_OSX_ARCHITECTURES='arm64;x86_64'
 
       - name: Build CLAP
         run: cmake --build build-clap-macos --target DB5035Compressor_CLAP --config Release --parallel 3
